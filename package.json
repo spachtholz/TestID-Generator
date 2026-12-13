@@ -45,7 +45,7 @@
     "@angular/compiler": "^20.3.36",
     "ajv": "^8.17.0",
     "ajv-formats": "^3.0.0",
-    "commander": "^12.1.0",
+    "commander": "^15.1.0",
     "picocolors": "^1.0.1",
     "tinyglobby": "^0.2.9",
     "zod": "^4.6.7"
