@@ -255,7 +255,7 @@ In addition, `src/app/login/login.component.html` is restored bit-for-bit to its
 <button type="submit" data-testid="login__button--sign-in">Sign in</button>
 ```
 
-Rollback requires `tagger.writeBackups: true` (default). With backups disabled, `testid rollback` reports no action and exits cleanly.
+Rollback requires `tagger.writeBackups: true` (default). If no backup exists at all, `testid rollback` reports no action and exits cleanly. If the newest run wrote no backup but older ones exist, it exits with code `2` instead of undoing the wrong run. Files are only restored inside `--cwd`.
 
 ---
 

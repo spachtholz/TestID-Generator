@@ -45,9 +45,9 @@ export const TaggerConfigSchema = z.object({
     .object({
       buildId: z.string().optional(),
       appVersion: z.string().optional(),
-      frameworkVersions: z.record(z.string()).optional()
+      frameworkVersions: z.record(z.string(), z.string()).optional()
     })
-    .default({}),
+    .prefault({}),
   /** extra tag denylist, merged with DEFAULT_IGNORE_TAGS */
   ignoreTags: z.array(z.string()).default([]),
   // shortType priority hints - tagging itself is controlled by ignoreTags
@@ -121,7 +121,7 @@ export const TaggerConfigSchema = z.object({
       /** also write activity.latest.{md,json} pointers next to the versioned files */
       writeLatest: z.boolean().default(true)
     })
-    .default({}),
+    .prefault({}),
   /** write pre-run backup.v{N}/ so testid rollback can undo */
   writeBackups: z.boolean().default(true),
   /** warn when a static testid is emitted inside a loop context */
@@ -132,12 +132,13 @@ export const TaggerConfigSchema = z.object({
    */
   customTagMap: z
     .record(
+      z.string(),
       z.object({
         shortType: z.string().min(1),
         longType: z.string().min(1)
       })
     )
-    .default({}),
+    .prefault({}),
   /**
    * placeholders: {component}, {element}, {key}, {tag}, {hash}, {hash:-},
    * {disambiguator}, {disambiguator:--}. The `:--` variants render as the
@@ -200,7 +201,7 @@ export const TaggerConfigSchema = z.object({
         )
         .optional()
     })
-    .default({})
+    .prefault({})
 });
 
 export type TaggerConfig = z.infer<typeof TaggerConfigSchema>;
@@ -249,7 +250,10 @@ export async function findDefaultConfig(searchDir: string): Promise<string | nul
  * When you also need differ/locator config, call {@link loadTestidConfig}
  * directly and read all three sections yourself.
  */
-export async function loadConfig(configPath?: string): Promise<{
+export async function loadConfig(
+  configPath?: string,
+  cwd: string = process.cwd()
+): Promise<{
   config: TaggerConfig;
   configPath: string | null;
   sourceDir: string;
@@ -257,7 +261,7 @@ export async function loadConfig(configPath?: string): Promise<{
   // Lazy import to avoid circular dependency at module-init time (schema.ts
   // imports from this file).
   const { loadTestidConfig } = await import('../config/loader.js');
-  const result = await loadTestidConfig(configPath);
+  const result = await loadTestidConfig(configPath, cwd);
   return {
     config: result.config.tagger,
     configPath: result.configPath,

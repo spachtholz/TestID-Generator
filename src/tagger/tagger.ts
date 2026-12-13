@@ -216,16 +216,19 @@ export async function runTagger(
 
     if (result.tagged !== original) {
       filesTagged += 1;
-      const outPath = outputDir ? path.join(outputDir, relFromRoot) : file;
+      const outPath = outputDir ? resolveOutputPath(outputDir, relFromRoot, file) : file;
       pendingWrites.push({ source: file, targetPath: outPath, newContent: result.tagged });
     } else {
       filesSkipped += 1;
     }
   }
 
-  // pre-run backups, only when writing in-place (not for --output-dir)
+  // Pre-run backups, only when writing in-place (not for --output-dir).
+  // Written for every run - even one that changes no template - because each
+  // run produces a new registry version. Without a matching backup.v{N},
+  // `rollback` would pick an older backup and undo the wrong run.
   const writeBackups = !dryRun && config.writeBackups !== false && outputDir === null;
-  if (writeBackups && pendingWrites.length > 0) {
+  if (writeBackups) {
     await writeBackup({
       registryDir: registryOutputDir,
       version: nextVersion,
@@ -600,7 +603,7 @@ export function tagTemplateSource(
 
   let tagged = source;
   for (const c of toInsert) {
-    const snippet = ` ${config.attributeName}="${c.id}"`;
+    const snippet = ` ${config.attributeName}="${escapeHtmlAttribute(c.id)}"`;
     tagged = tagged.slice(0, c.insertionOffset) + snippet + tagged.slice(c.insertionOffset);
   }
 
@@ -1270,4 +1273,27 @@ function computeInsertionOffset(source: string, element: VisitedElement): number
   const match = /^([a-zA-Z][a-zA-Z0-9:\-_]*)/.exec(slice);
   if (!match || !match[1] || match[1].toLowerCase() !== tagName.toLowerCase()) return -1;
   return afterLt + match[1].length;
+}
+
+/** Ids are normally slug-only, but a custom `idFormat` may add literal text. */
+function escapeHtmlAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/**
+ * Map a template into `--output-dir`. A file outside `rootDir` (possible via
+ * `--files`) would yield a `../` path that resolves back onto the original
+ * source - overwriting it without a backup, since backups are skipped in
+ * output-dir mode. Refuse instead.
+ */
+function resolveOutputPath(outputDir: string, relFromRoot: string, source: string): string {
+  const target = path.resolve(outputDir, relFromRoot);
+  const rel = path.relative(outputDir, target);
+  if (rel.length === 0 || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(
+      `Template ${source} lies outside rootDir; it cannot be mapped into --output-dir ${outputDir}. ` +
+        `Adjust rootDir or the --files selection.`
+    );
+  }
+  return target;
 }

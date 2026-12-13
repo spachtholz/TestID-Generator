@@ -20,7 +20,7 @@ The legacy `testid-tagger.config.*` is still picked up as a fallback: when prese
 }
 ```
 
-All three sections are optional. An empty config resolves to all defaults; only the keys you override need to be present.
+All three sections are optional. An empty config resolves to all defaults; only the keys you override need to be present. If `testid tag` cannot load the config file, it prints a warning and runs with the defaults.
 
 ---
 
@@ -46,7 +46,7 @@ All three sections are optional. An empty config resolves to all defaults; only 
 | `testConfigurationOnly` | `true` | Only run in `--configuration=test`. |
 | `registryRetention` | `0` | Keep only the N most recent `testids.vN.json` (0 = keep all). |
 | `writeActivityLog` | `false` | Emit `activity.v{N}.md` + `.json` per run. |
-| `writeBackups` | `true` | Mirror every overwritten template into `backup.v{N}/`. |
+| `writeBackups` | `true` | Mirror every overwritten template into `backup.v{N}/`. Written on every in-place run, even if no template changed. |
 | `ignoreTags` | `[]` | Extra tag names to deny-list. |
 | `customTagMap` | `{}` | Map custom tags to explicit `shortType` / `longType`. |
 

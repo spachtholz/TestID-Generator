@@ -158,4 +158,8 @@ export interface GenerateLocatorsResult {
   /** Cross-component variable-name collisions detected during the run. Empty
    *  when every module's variable set is globally unique. */
   crossFileCollisions?: CrossFileCollision[];
+  /** Testids that were not emitted because they contain characters that
+   *  cannot be embedded safely in a quoted selector (quotes, backslashes,
+   *  control characters). */
+  skippedTestids?: string[];
 }

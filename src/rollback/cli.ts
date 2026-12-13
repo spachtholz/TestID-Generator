@@ -43,7 +43,11 @@ export async function main(argv: readonly string[] = process.argv): Promise<numb
 
   const registryDir = path.resolve(opts.cwd, opts.registryDir);
   try {
-    const result = await rollbackLatestRun({ registryDir, dryRun: opts.dryRun });
+    const result = await rollbackLatestRun({
+      registryDir,
+      cwd: path.resolve(opts.cwd),
+      dryRun: opts.dryRun
+    });
 
     if (result.rolledBackVersion === null) {
       if (!opts.quiet) {

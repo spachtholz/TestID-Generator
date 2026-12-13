@@ -94,8 +94,11 @@ export async function main(argv: readonly string[] = process.argv): Promise<numb
 
   let loaded: { config: TaggerConfig; configPath: string | null; sourceDir: string };
   try {
-    loaded = await loadConfig(configPath);
+    // Resolve against --cwd so a sub-project's testid.config.* is found.
+    loaded = await loadConfig(configPath, opts.cwd);
   } catch (err) {
+    // Deliberate: a broken config must not block the build, so warn and run
+    // with the defaults.
     process.stderr.write(
       pc.yellow(
         `[testid-tagger] Could not load config (${(err as Error).message}). Using defaults.\n`

@@ -9,6 +9,12 @@ const VERSIONED_REGISTRY_PATTERN = /^testids\.v(\d+)\.json$/;
 
 export interface RollbackOptions {
   registryDir: string;
+  /**
+   * Project root. Files are only restored to paths inside this directory;
+   * manifest entries pointing elsewhere are reported as failed.
+   * Default: process.cwd().
+   */
+  cwd?: string;
   /** dry run: plan but don't touch disk */
   dryRun?: boolean;
 }
@@ -34,13 +40,40 @@ export async function rollbackLatestRun(
     return emptyResult(dryRun);
   }
 
+  // The backup must belong to the newest registry version. Otherwise the
+  // latest run left no backup (writeBackups off, --output-dir, or written by
+  // an older tool version) and replaying an older backup would undo the
+  // wrong run and leave the registry inconsistent.
+  const latestVersion = await readLatestVersion(options.registryDir);
+  if (latestVersion !== backup.version) {
+    throw new Error(
+      `Newest backup is backup.v${backup.version}, but testids.latest.json is at ` +
+        `${latestVersion === null ? 'no version' : `v${latestVersion}`}. The last tagger run ` +
+        `wrote no backup, so it cannot be rolled back automatically.`
+    );
+  }
+
   const manifest = await readManifest(backup.manifestPath);
   const restoredFiles: string[] = [];
   const failedFiles: string[] = [];
+  // The manifest lives in the (often committed) registry folder, so its
+  // paths are untrusted: every restore source must stay inside the backup
+  // folder and every restore target inside the project root. Without this a
+  // crafted manifest could read or overwrite arbitrary files on disk.
+  const allowedRoot = path.resolve(options.cwd ?? process.cwd());
+  const backupRoot = path.resolve(backup.dir);
 
   for (const entry of manifest.entries) {
-    const source = path.join(backup.dir, entry.backup);
-    const nativeOriginal = path.normalize(entry.original);
+    const source = path.resolve(backupRoot, entry.backup);
+    const nativeOriginal = path.resolve(allowedRoot, path.normalize(entry.original));
+    if (
+      !isStrictlyInside(backupRoot, source) ||
+      !isStrictlyInside(allowedRoot, nativeOriginal) ||
+      !(await isRegularFile(source))
+    ) {
+      failedFiles.push(nativeOriginal);
+      continue;
+    }
     try {
       if (!dryRun) {
         await fs.mkdir(path.dirname(nativeOriginal), { recursive: true });
@@ -102,9 +135,58 @@ async function findLatestBackup(registryDir: string): Promise<BackupLocation | n
   return newest;
 }
 
+async function readLatestVersion(registryDir: string): Promise<number | null> {
+  try {
+    const raw = await fs.readFile(path.join(registryDir, 'testids.latest.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    return typeof parsed.version === 'number' && Number.isInteger(parsed.version)
+      ? parsed.version
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readManifest(manifestPath: string): Promise<BackupManifest> {
   const raw = await fs.readFile(manifestPath, 'utf8');
-  return JSON.parse(raw) as BackupManifest;
+  const parsed = JSON.parse(raw) as unknown;
+  if (!isManifest(parsed)) {
+    throw new Error(`Invalid backup manifest: ${manifestPath}`);
+  }
+  return parsed;
+}
+
+function isManifest(value: unknown): value is BackupManifest {
+  if (!value || typeof value !== 'object') return false;
+  const m = value as Record<string, unknown>;
+  if (!Array.isArray(m.entries)) return false;
+  return m.entries.every(
+    (e) =>
+      !!e &&
+      typeof e === 'object' &&
+      typeof (e as Record<string, unknown>).original === 'string' &&
+      typeof (e as Record<string, unknown>).backup === 'string' &&
+      ((e as Record<string, unknown>).original as string).length > 0 &&
+      ((e as Record<string, unknown>).backup as string).length > 0 &&
+      !((e as Record<string, unknown>).original as string).includes('\0') &&
+      !((e as Record<string, unknown>).backup as string).includes('\0')
+  );
+}
+
+/** True when `target` is a descendant of `root` (not `root` itself). */
+function isStrictlyInside(root: string, target: string): boolean {
+  const rel = path.relative(root, target);
+  return rel.length > 0 && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/** Refuse symlinks and directories as restore sources. */
+async function isRegularFile(p: string): Promise<boolean> {
+  try {
+    const st = await fs.lstat(p);
+    return st.isFile();
+  } catch {
+    return false;
+  }
 }
 
 async function removeRegistryVersion(registryDir: string, version: number): Promise<void> {

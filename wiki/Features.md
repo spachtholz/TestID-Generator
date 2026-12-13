@@ -51,7 +51,7 @@ With `lockNames: true`, the **resolved** variable name (including any disambigua
 
 ## Rollback
 
-Before overwriting templates, the tagger writes the original file into `backup.v{N}/` along with a manifest. `testid rollback` restores the previous state: templates are copied back, the latest registry version is dropped, and `testids.latest.json` is rewound. Gated by `writeBackups: true` (default).
+Before overwriting templates, the tagger writes the original file into `backup.v{N}/` along with a manifest. `testid rollback` restores the previous state: templates are copied back, the latest registry version is dropped, and `testids.latest.json` is rewound. Gated by `writeBackups: true` (default). Only the newest run can be undone, and files are only restored inside `--cwd`.
 
 ## Selective runs
 

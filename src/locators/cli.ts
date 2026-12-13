@@ -285,6 +285,17 @@ export async function main(argv: readonly string[] = process.argv): Promise<numb
         process.stderr.write(pc.yellow(`    ${c.variable}: ${c.components.join(', ')}\n`));
       }
     }
+    if (result.skippedTestids && result.skippedTestids.length > 0) {
+      process.stderr.write(
+        pc.yellow(
+          `[testid-gen-locators] WARNING: skipped ${result.skippedTestids.length} testid(s) containing ` +
+            `quotes, backslashes or control characters - they cannot be used safely in a selector.\n`
+        )
+      );
+      for (const id of result.skippedTestids) {
+        process.stderr.write(pc.yellow(`    ${JSON.stringify(id)}\n`));
+      }
+    }
     if (result.migrationReport) {
       const text = renderMigrationReport(result.migrationReport);
       if (opts.reportOut) {

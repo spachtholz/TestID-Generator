@@ -14,7 +14,7 @@ export const DifferConfigSchema = z
     threshold: z.number().min(0.1).max(1).default(0.8),
     showRegenerated: z.boolean().default(false)
   })
-  .default({});
+  .prefault({});
 
 export const LocatorsConfigSchema = z
   .object({
@@ -84,10 +84,10 @@ export const LocatorsConfigSchema = z
      */
     collisionSuffix: z.enum(['numeric', 'hash']).default('numeric')
   })
-  .default({});
+  .prefault({});
 
 export const TestidConfigSchema = z.object({
-  tagger: TaggerConfigSchema.default({}),
+  tagger: TaggerConfigSchema.prefault({}),
   differ: DifferConfigSchema,
   locators: LocatorsConfigSchema
 });

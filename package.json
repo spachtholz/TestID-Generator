@@ -1,6 +1,6 @@
 {
   "name": "testid-automation",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "description": "Build-time Toolchain für Angular: generiert deterministische data-testid-Attribute, versioniert sie, diffed Registry-Stände und erzeugt Robot-Framework-Lokatoren.",
   "type": "module",
   "repository": {
@@ -42,22 +42,18 @@
     "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
-    "@angular/compiler": "^20.0.0",
+    "@angular/compiler": "^20.3.36",
     "ajv": "^8.17.0",
     "ajv-formats": "^3.0.0",
     "commander": "^12.1.0",
-    "fast-glob": "^3.3.2",
     "picocolors": "^1.0.1",
     "tinyglobby": "^0.2.9",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.12.0",
     "typescript": "^5.5.0",
-    "vitest": "^4.1.9"
-  },
-  "overrides": {
-    "esbuild": "^0.25.0"
+    "vitest": "^4.1.12"
   },
   "keywords": [
     "angular",

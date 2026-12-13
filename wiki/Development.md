@@ -18,6 +18,8 @@ npm run audit    # npm audit with --audit-level=high
 npm run sbom     # writes sbom.cdx.json (CycloneDX) + sbom.spdx.json (SPDX)
 ```
 
+`.github/workflows/ci.yml` builds and tests on every PR and every push to `main`.
+
 SBOM files are generated into the repo root and are `.gitignore`d. In CI, `.github/workflows/security.yml` runs both commands on every push, every PR, and weekly on a cron schedule. SBOM artefacts are retained for 90 days. PRs additionally trigger `dependency-review-action`, which fails on newly-introduced high-severity advisories.
 
 ## Code layout

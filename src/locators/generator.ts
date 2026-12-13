@@ -13,6 +13,7 @@ import {
   DEFAULT_VARIABLE_FORMAT,
   filenameForComponent,
   findLocatorDiscriminator,
+  isSafeSelectorValue,
   renderLocatorModule,
   renderVariableName
 } from './render.js';
@@ -63,7 +64,9 @@ export async function generateLocators(
     }
   }
 
+  const skippedTestids: string[] = [];
   const modules = buildModules({
+    skipped: skippedTestids,
     registry,
     attributeName,
     xpathPrefix,
@@ -99,7 +102,8 @@ export async function generateLocators(
     modules,
     writtenPaths,
     registryWritten: registryMutated && !!options.registryPath,
-    crossFileCollisions
+    crossFileCollisions,
+    skippedTestids: skippedTestids.sort()
   };
   if (options.migrationReport) {
     result.migrationReport = await buildMigrationReport({
@@ -231,8 +235,10 @@ function buildModules(args: {
   lockNames: boolean;
   includeGeneratedDate: boolean;
   collisionSuffix: 'numeric' | 'hash';
+  skipped: string[];
 }): LocatorModule[] {
   const {
+    skipped,
     registry,
     attributeName,
     xpathPrefix,
@@ -246,6 +252,15 @@ function buildModules(args: {
   } = args;
   const byComponent = new Map<string, LocatorEntry[]>();
   for (const [testid, entry] of Object.entries(registry.entries)) {
+    // Never emit a selector for a testid that would need escaping inside
+    // the quoted XPath/CSS attribute value (quotes, backslashes, control
+    // characters). Such ids can only come from hand-written templates or a
+    // tampered registry; skipping them keeps the generated module valid and
+    // free of injected code.
+    if (!isSafeSelectorValue(testid)) {
+      skipped.push(testid);
+      continue;
+    }
     const componentLabel = labels.get(entry.component) ?? componentSlug(entry.component);
     const locator = buildLocatorEntry(testid, {
       attributeName,

@@ -173,33 +173,37 @@ export function detectElement(
 
   // customTagMap wins over every built-in mapping
   const customMap = config.customTagMap ?? {};
-  const customEntry = customMap[tag] ?? customMap[getTagName(element)];
+  // own-property lookup only: a tag like `<constructor>` must not resolve to
+  // Object.prototype members
+  const lookup = (key: string) =>
+    Object.prototype.hasOwnProperty.call(customMap, key) ? customMap[key] : undefined;
+  const customEntry = lookup(tag) ?? lookup(getTagName(element));
   if (customEntry) {
     return { tag, shortType: customEntry.shortType, longType: customEntry.longType };
   }
 
-  if (NATIVE_MAP[tag]) {
-    const base = NATIVE_MAP[tag];
+  if (hasOwn(NATIVE_MAP, tag)) {
+    const base = NATIVE_MAP[tag]!;
     if (tag === 'input') {
-      const typeAttr = findAttribute(element, 'type')?.value?.toLowerCase();
+      const typeAttr = safeTypeSuffix(findAttribute(element, 'type')?.value);
       const long = typeAttr ? `native_input_${typeAttr}` : base.long;
       return { tag, shortType: base.short, longType: long };
     }
     if (tag === 'button') {
-      const typeAttr = findAttribute(element, 'type')?.value?.toLowerCase();
+      const typeAttr = safeTypeSuffix(findAttribute(element, 'type')?.value);
       const long = typeAttr ? `native_button_${typeAttr}` : base.long;
       return { tag, shortType: base.short, longType: long };
     }
     return { tag, shortType: base.short, longType: base.long };
   }
 
-  if (PRIMENG_MAP[tag]) {
-    const base = PRIMENG_MAP[tag];
+  if (hasOwn(PRIMENG_MAP, tag)) {
+    const base = PRIMENG_MAP[tag]!;
     return { tag, shortType: base.short, longType: base.long };
   }
 
-  if (MATERIAL_MAP[tag]) {
-    const base = MATERIAL_MAP[tag];
+  if (hasOwn(MATERIAL_MAP, tag)) {
+    const base = MATERIAL_MAP[tag]!;
     return { tag, shortType: base.short, longType: base.long };
   }
 
@@ -289,5 +293,25 @@ const DYNAMIC_CHILDREN_BY_TAG: Record<string, DynamicChildrenPatternSpec> = {
 
 /** Returns the dynamic-children spec for a given tag, or null if none applies. */
 export function getDynamicChildrenSpec(tag: string): DynamicChildrenPatternSpec | null {
-  return DYNAMIC_CHILDREN_BY_TAG[tag.toLowerCase()] ?? null;
+  const key = tag.toLowerCase();
+  return hasOwn(DYNAMIC_CHILDREN_BY_TAG, key) ? DYNAMIC_CHILDREN_BY_TAG[key]! : null;
+}
+
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/**
+ * The `type` attribute ends up verbatim in the element type and thus in the
+ * generated testid, which is spliced into the template as an attribute value.
+ * Restrict it to a slug so a value like `x" onclick="...` can neither break
+ * the attribute nor leak into the registry / locator files.
+ */
+function safeTypeSuffix(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const slug = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug.length > 0 ? slug : undefined;
 }
